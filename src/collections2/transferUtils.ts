@@ -226,22 +226,16 @@ export async function generateFileUploads(
   }
 
   for await (let file of files) {
-    // Generate new key using the master key.
-    let secret = await workers.encryption.generateSecretKey(["GrosFichiers"]);
-    let encryptedKeys = await workers.encryption.encryptSecretKey(
-      secret.secret,
-    );
+    // Generate new key using the master key (V2 registration, D-028): random
+    // content key wrapped to the MaitreDesCles X-Key, keyId signed with the
+    // user's Ed25519 seed.
+    let secret = await workers.encryption.generateSecretKeyV2(["GrosFichiers"]);
 
     // Generate key command
-    let keyCommand = {
-      signature: secret.signature,
-      cles: encryptedKeys,
-    };
-
     let keyCommandSigned = await workers.connection.createRoutedMessage(
       messageStruct.MessageKind.Command,
-      keyCommand,
-      { domaine: "MaitreDesCles", action: "ajouterCleDomaines" },
+      secret.command,
+      { domaine: "MaitreDesCles", action: "ajouterCleDomainesV2" },
     );
     // console.debug("Key command signed", keyCommandSigned);
 

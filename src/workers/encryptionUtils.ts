@@ -1,4 +1,4 @@
-import { keymaster } from "millegrilles.cryptography";
+import { cleEntree, keymaster } from "millegrilles.cryptography";
 
 /** DEBUG - Used for throttling the workers */
 export const THROTTLE_UPLOAD = 0;
@@ -8,7 +8,9 @@ export type EncryptionResult = {
     nonce: Uint8Array, 
     ciphertext: Uint8Array, 
     digest?: Uint8Array,
-    cle?: {signature: keymaster.DomainSignature}
+    // V1 registration: DomainSignature + per-certificate wrapped keys.
+    // V2 registration (keyVersion: 2): CommandeAjouterCleDomainesV2 body.
+    cle?: {signature: keymaster.DomainSignature} | cleEntree.CleEntreeV2
     cle_id?: string,
     cleSecrete?: Uint8Array,
     compression?: string,
@@ -19,7 +21,8 @@ export type EncryptionBase64Result = {
     nonce: string, 
     ciphertext_base64: string, 
     digest?: string,
-    cle?: {signature: keymaster.DomainSignature}
+    // V1 registration: DomainSignature. V2 (keyVersion: 2): CommandeAjouterCleDomainesV2 body.
+    cle?: {signature: keymaster.DomainSignature} | cleEntree.CleEntreeV2
     cle_id?: string,
     cleSecrete?: Uint8Array,
     compression?: string,

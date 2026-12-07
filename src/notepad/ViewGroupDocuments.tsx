@@ -225,13 +225,15 @@ function GroupEdit(props: GroupProps) {
             if (key) {
                 encryptedData = await workers.encryption.encryptMessageMgs4(cleartextData, { key: key.cleSecrete });
             } else {
-                encryptedData = await workers.encryption.encryptMessageMgs4(cleartextData, { domain: 'Documents' });
+                // V2 registration (D-028): key wrapped to the MaitreDesCles X-Key,
+                // keyId signed with the user's Ed25519 seed.
+                encryptedData = await workers.encryption.encryptMessageMgs4(cleartextData, { domain: 'Documents', keyVersion: 2 });
 
                 if (encryptedData.cle && encryptedData.cle_id) {
                     keyId = encryptedData.cle_id;
                     newKey = await workers.connection.createRoutedMessage(
                         messageStruct.MessageKind.Command, encryptedData.cle,
-                        { domaine: 'MaitreDesCles', action: 'ajouterCleDomaines' }
+                        { domaine: 'MaitreDesCles', action: 'ajouterCleDomainesV2' }
                     );
                 } else {
                     throw new Error("New key encryption is missing");

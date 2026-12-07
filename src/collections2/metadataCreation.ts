@@ -1,9 +1,8 @@
 import {
   Collection2CreateDirectoryType,
-  KeymasterSaveKeyCommand,
 } from "../types/connection.types";
 import { AppWorkers } from "../workers/workers";
-import { messageStruct, multiencoding } from "millegrilles.cryptography";
+import { keymaster, messageStruct, multiencoding } from "millegrilles.cryptography";
 import { TuuidEncryptedMetadata } from "./idb/collections2Store.types";
 
 export async function createDirectory(
@@ -16,9 +15,11 @@ export async function createDirectory(
 }> {
   let entry = { nom: name };
   let entryJson = JSON.stringify(entry);
+  // V2 registration (D-028): key wrapped to the MaitreDesCles X-Key, keyId
+  // signed with the user's Ed25519 seed.
   let directoryMetadata = await workers.encryption.encryptMessageMgs4(
     entryJson,
-    { domain: "GrosFichiers" },
+    { domain: "GrosFichiers", keyVersion: 2 },
   );
 
   let metadata = {
@@ -42,11 +43,11 @@ export async function createDirectory(
     favoris: parentCuuid ? undefined : true, // Root entry if no cuuid
   } as Collection2CreateDirectoryType;
 
-  let keyCommand = directoryMetadata.cle as KeymasterSaveKeyCommand;
+  let keyCommand = directoryMetadata.cle as keymaster.CommandeAjouterCleDomainesV2;
   let signedKeyCommand = await workers.connection.createRoutedMessage(
     messageStruct.MessageKind.Command,
     keyCommand,
-    { domaine: "MaitreDesCles", action: "ajouterCleDomaines" },
+    { domaine: "MaitreDesCles", action: "ajouterCleDomainesV2" },
   );
 
   return { command, key: signedKeyCommand };

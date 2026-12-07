@@ -257,8 +257,17 @@ async function authenticateConnectionWorker(workers: AppWorkers, username: strin
     }
 
     // Initialize the message factory with the user's information.
-    let { privateKey, certificate } = certificateInfo;
-    await workers.connection.prepareMessageFactory(privateKey, certificate);
+    // v2: the certificate's independent X25519 private key (if present — absent on
+    // legacy certificates) enables decryption of V2 key entries in encrypted
+    // replies (D-027).
+    let { privateKey, certificate, x25519PrivateKey } = certificateInfo;
+    await workers.connection.prepareMessageFactory(privateKey, certificate, x25519PrivateKey ?? undefined);
+
+    // v2 key registration (D-028): the user's Ed25519 signing seed is used to
+    // sign the keyId of CommandeAjouterCleDomainesV2 commands. Must match the
+    // certificate signing the message (KeyMaster verifies the keyId against the
+    // sender certificate's Ed25519 public key).
+    await workers.encryption.setUserSigningSeed(privateKey.slice(0, 32));
 
     // Authenticate the connection
     if(!await workers.connection.authenticate(reconnect)) throw new Error('Authentication failed (api mapping)');

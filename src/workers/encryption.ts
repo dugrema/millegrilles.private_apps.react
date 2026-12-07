@@ -1,6 +1,6 @@
 import '@solana/webcrypto-ed25519-polyfill';
 
-import { encryption, encryptionMgs4, multiencoding, keymaster, x25519, certificates } from 'millegrilles.cryptography';
+import { cleEntree, encryption, encryptionMgs4, keymaster, multiencoding, random, x25519, certificates } from 'millegrilles.cryptography';
 import { gzip, inflate } from 'pako';
 import { EncryptionBase64Result, EncryptionBase64WithEncryptedKeysResult, EncryptionResult } from './encryptionUtils';
 
@@ -9,6 +9,14 @@ export type EncryptionOptions = {
 }
 
 export type GeneratedSecretKeyResult = { keyInfo: any, secret: Uint8Array, signature: keymaster.DomainSignature, cle_id: string };
+
+/**
+ * V2 secret key registration material (CommandeAjouterCleDomainesV2).
+ * `command` is the signed key entry to register with MaitreDesCles
+ * (action `ajouterCleDomainesV2`); `cle_id` is the key identifier
+ * (= `command.keyId`) stored in collection metadata.
+ */
+export type GeneratedSecretKeyResultV2 = { secret: Uint8Array, cle_id: string, command: cleEntree.CleEntreeV2 };
 
 export class AppsEncryptionWorker {
     millegrillePublicKey: Uint8Array | null;
@@ -44,6 +52,57 @@ export class AppsEncryptionWorker {
         return { keyInfo, secret: keyInfo.secret, signature: keySignature, cle_id: keyId };
     }
 
+    // -----------------------------------------------------------------------
+    // V2 key registration (CommandeAjouterCleDomainesV2, D-028)
+    // -----------------------------------------------------------------------
+
+    /**
+     * User Ed25519 signing seed (32 bytes) — used to sign the V2 `keyId`.
+     * Set during worker initialization (InitializeWorkers). Must correspond to
+     * the certificate signing the command message: KeyMaster verifies the keyId
+     * signature against the sender certificate Ed25519 public key.
+     */
+    private userSigningSeed: Uint8Array | null = null;
+
+    async setUserSigningSeed(seed: Uint8Array | null) {
+        this.userSigningSeed = seed;
+    }
+
+    /**
+     * X-Key public key (OID 1.2.3.4.7) of a MaitreDesCles certificate.
+     * V2 registration wraps the symmetric key to this key; the KeyMaster CA
+     * decrypts it with the matching private encryption key.
+     */
+    getMaitreDesClesXKey(): Uint8Array {
+        if(this.encryptionKeys.length === 0) throw new Error("No MaitreDesCles encryption keys are available");
+        for(let encryptionKey of this.encryptionKeys) {
+            if(!encryptionKey.extensions) encryptionKey.populateExtensions();
+            let xKey = encryptionKey.getX25519EncryptionKey();
+            if(xKey) return xKey;
+        }
+        throw new Error("No MaitreDesCles certificate with an X-Key extension (OID 1.2.3.4.7) — V2 key registration unavailable");
+    }
+
+    /**
+     * Build the V2 registration command wrapping `secret` to the MaitreDesCles
+     * X-Key. Requires the user signing seed (setUserSigningSeed).
+     */
+    async buildKeyCommandV2(secret: Uint8Array, domains: string[]): Promise<keymaster.CommandeAjouterCleDomainesV2> {
+        if(!this.userSigningSeed) throw new Error("User signing seed not set — V2 key registration unavailable");
+        let xKey = this.getMaitreDesClesXKey();
+        return await keymaster.construireCommandeAjouterCleDomainesV2(secret, domains, xKey, this.userSigningSeed);
+    }
+
+    /**
+     * V2 equivalent of generateSecretKey: random content key + registration
+     * command. `cle_id` is the V2 keyId (base64url Ed25519 signature).
+     */
+    async generateSecretKeyV2(domains: string[]): Promise<GeneratedSecretKeyResultV2> {
+        let secret = random.getRandom(32);
+        let command = await this.buildKeyCommandV2(secret, domains);
+        return { secret, cle_id: command.keyId, command };
+    }
+
     
 
     /**
@@ -63,7 +122,7 @@ export class AppsEncryptionWorker {
         this.encryptionKeys = validWrappers;
     }
 
-    async encryptMessageMgs4(cleartext: Object | string | Uint8Array, opts?: {key?: string | Uint8Array, domain?: string}): Promise<EncryptionResult> {
+    async encryptMessageMgs4(cleartext: Object | string | Uint8Array, opts?: {key?: string | Uint8Array, domain?: string, keyVersion?: 1 | 2}): Promise<EncryptionResult> {
         let key = opts?.key;
         let domain = opts?.domain;
 
@@ -99,32 +158,37 @@ export class AppsEncryptionWorker {
             // Reuse existing key
             cipher = await encryptionMgs4.getMgs4CipherWithSecret(key);
         } else if (domain) {
-            // Ensure we have the information to generate a new encryption key.
-            if(!this.millegrillePublicKey) throw new Error("MilleGrille CA key not initialized");
-            if(this.encryptionKeys.length === 0) throw new Error("No system encryption keys are available");
+            if (opts?.keyVersion === 2) {
+                // V2 registration (D-028): random content key wrapped to the
+                // MaitreDesCles certificate X-Key (OID 1.2.3.4.7). `newKey` is
+                // the CommandeAjouterCleDomainesV2 body (route it with action
+                // `ajouterCleDomainesV2`), `keyId` is the V2 keyId.
+                let generated = await this.generateSecretKeyV2([domain]);
+                cipher = await encryptionMgs4.getMgs4CipherWithSecret(generated.secret);
+                keyId = generated.cle_id;
+                key = generated.secret;
+                newKey = generated.command;
+            } else {
+                // Ensure we have the information to generate a new encryption key.
+                if(!this.millegrillePublicKey) throw new Error("MilleGrille CA key not initialized");
+                if(this.encryptionKeys.length === 0) throw new Error("No system encryption keys are available");
 
-            // Generate new key using the master key.
-            let secret = await x25519.secretFromEd25519(this.millegrillePublicKey);
-            cipher = await encryptionMgs4.getMgs4CipherWithSecret(secret.secret);
-            
-            let keySignature = new keymaster.DomainSignature([domain], 1, secret.peer);
-            await keySignature.sign(cipher.key);
+                // Generate new key using the master key.
+                let secret = await x25519.secretFromEd25519(this.millegrillePublicKey);
+                cipher = await encryptionMgs4.getMgs4CipherWithSecret(secret.secret);
+                
+                let keySignature = new keymaster.DomainSignature([domain], 1, secret.peer);
+                await keySignature.sign(cipher.key);
 
-            let cles = await this.encryptSecretKey(secret.secret)
-            // let cles = {} as {[key: string]: string};
-            // for await(let encryptionKey of this.encryptionKeys) {
-            //     let fingerprint = encryptionKey.getPublicKey();
-            //     let pkBytes = multiencoding.decodeHex(fingerprint);
-            //     let newEncryptedKey = await x25519.encryptEd25519(secret.secret, pkBytes);
-            //     cles[fingerprint] = newEncryptedKey;
-            // }
+                let cles = await this.encryptSecretKey(secret.secret)
 
-            keyId = await keySignature.getKeyId();
-            key = secret.secret;
-            newKey = {
-                signature: keySignature,
-                cles,
-            };
+                keyId = await keySignature.getKeyId();
+                key = secret.secret;
+                newKey = {
+                    signature: keySignature,
+                    cles,
+                };
+            }
         } else {
             throw new Error('Domain must be provided');
         }
@@ -168,6 +232,9 @@ export class AppsEncryptionWorker {
     async encryptMessageMgs4ForDomain(cleartext: Object | string | Uint8Array, domain: string): Promise<EncryptionBase64WithEncryptedKeysResult>  {
         const info = await this.encryptMessageMgs4(cleartext, {domain});
         if(!info.cleSecrete || !info.cle) throw new Error("Secret key not provided");
+        // V1-only path (per-certificate wrapped keys); V2 registration uses the
+        // CommandeAjouterCleDomainesV2 body instead (encryptMessageMgs4 keyVersion: 2).
+        if(!('signature' in info.cle)) throw new Error("Expected a V1 domain key signature");
         const keys = await this.encryptSecretKey(info.cleSecrete)
         const infoBase64: EncryptionBase64Result = {
             format: info.format, 

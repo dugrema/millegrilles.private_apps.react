@@ -2,7 +2,7 @@ import { IDBPDatabase, openDB as openDbIdb } from "idb";
 import { messageStruct } from "millegrilles.cryptography";
 import { DownloadJobType } from "../../workers/download.worker";
 import { UploadJobType } from "../../workers/upload.worker";
-import { GeneratedSecretKeyResult } from "../../workers/encryption";
+import { GeneratedSecretKeyResult, GeneratedSecretKeyResultV2 } from "../../workers/encryption";
 import { Collections2AddFileCommand } from "../../types/connection.types";
 import { getMimetypeByExtensionMap } from "../mimetypes";
 
@@ -720,7 +720,9 @@ export async function getUploadJobs(userId: string): Promise<UploadJobType[]> {
 
 export type AddUploadFileOptions = {
   destinationPath?: string | null;
-  secret?: GeneratedSecretKeyResult;
+  // V1 (GeneratedSecretKeyResult) or V2 (GeneratedSecretKeyResultV2) registration
+  // material; consumers use `secret` and `cle_id` only.
+  secret?: GeneratedSecretKeyResult | GeneratedSecretKeyResultV2;
   keyCommand?: messageStruct.MilleGrillesMessage;
 };
 

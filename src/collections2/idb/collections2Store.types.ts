@@ -1,7 +1,7 @@
 import { messageStruct } from "millegrilles.cryptography";
 import { AddWebSubtitleCommand } from "../../types/collections2.types";
 import { Collections2AddFileCommand } from "../../types/connection.types";
-import { GeneratedSecretKeyResult } from "../../workers/encryption";
+import { GeneratedSecretKeyResult, GeneratedSecretKeyResultV2 } from "../../workers/encryption";
 import { EncryptionBase64Result } from "../../workers/encryptionUtils";
 
 export type TuuidEncryptedMetadata = messageStruct.MessageDecryption & {
@@ -207,7 +207,7 @@ export type UploadIdbType = {
   // Commands to upload with the file
   addCommand: Collections2AddFileCommand | null; // Unsigned file add command
   keyCommand: messageStruct.MilleGrillesMessage | null; // Signed key add command
-  secret: GeneratedSecretKeyResult | null; // Secret key to use for encryption
+  secret: GeneratedSecretKeyResult | GeneratedSecretKeyResultV2 | null; // Secret key to use for encryption (V1 or V2 registration material)
 
   // Upload information, index [userId, state, processDate].
   state: UploadStateEnum;
