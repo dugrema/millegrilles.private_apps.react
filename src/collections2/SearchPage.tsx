@@ -133,6 +133,13 @@ function SearchPage() {
   ]);
 
   const queryRagHandler = useCallback(async () => {
+    // OBSOLETE (D-032 addendum): the RAG query path (ollama_relai) no longer has
+    // a backend — searches are back to the Solr index path (searchType "index").
+    // Disabled for the V2 key migration; the former V1 domain-key encryption
+    // (encryptMessageMgs4ForDomain) is kept below, commented out, for reference.
+    throw new Error("Obsolete");
+
+    /* Disabled RAG query path (V1 domain-key encryption) — kept for reference:
     if (!workers || !ready) throw new Error("Workers not initialized");
 
     // Reset search variables
@@ -229,6 +236,7 @@ function SearchPage() {
       console.debug("RAG response and results:", storeResults);
       setSearchResults(storeResults);
     }
+    */
   }, [
     workers,
     ready,
