@@ -126,7 +126,7 @@ async function loadDeletedGroups(workers: AppWorkers): Promise<[Array<NotepadGro
     // Map keys to their keyId
     const keyDict = {} as {[key: string]: string};
     for(let key of keyResponse.cles) {
-        keyDict[key.cle_id] = key.cle_secrete_base64
+        keyDict[key.keyId] = key.secret_base64
     }
 
     // Decrypt each group's data

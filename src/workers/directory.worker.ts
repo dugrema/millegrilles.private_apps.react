@@ -68,7 +68,7 @@ export class DirectoryWorker {
     let keyByCleid = {} as { [cleId: string]: DecryptedSecretKey };
     if (keys) {
       for (let key of keys) {
-        keyByCleid[key.cle_id] = key;
+        keyByCleid[key.keyId] = key;
       }
     }
 
@@ -148,7 +148,7 @@ export class DirectoryWorker {
           const decryptionKey = keyByCleid[keyId];
           const decryptedContent = await encryption.decryptMessage(
             encrypted_data.format,
-            decryptionKey.cle_secrete_base64,
+            decryptionKey.secret_base64,
             encrypted_data.nonce,
             encrypted_data.ciphertext_base64,
             encrypted_data.compression,
@@ -212,7 +212,7 @@ export class DirectoryWorker {
 
             try {
               let secretKeyBytes = multiencoding.decodeBase64(
-                key.cle_secrete_base64,
+                key.secret_base64,
               );
               let decryptedBytes = await encryption.decryptMessage(
                 format,
@@ -279,7 +279,7 @@ export class DirectoryWorker {
                   let encryptedData = thumbnail.data_chiffre.slice(1); // Remove multibase leading 'm'
                   let thumbnailBytes = await encryption.decryptMessage(
                     format,
-                    key.cle_secrete_base64,
+                    key.secret_base64,
                     nonce,
                     encryptedData,
                     thumbnail.compression,

@@ -354,11 +354,12 @@ async function handleConversationKeyResponse(
   }
 
   let conversationKeys = keyResponse.cles.map((item) => {
-    if (!item.signature) throw new Error("Domaine signature missing");
+    // D-036: ai chat obsolete (remplace par Matrix) — correctif de compilation
+    // uniquement pour la forme V2 (`keyId`/`secret_base64`, plus de `signature`).
     return {
       user_id: userId,
-      secret_key: multiencoding.decodeBase64Nopad(item.cle_secrete_base64),
-      conversationKey: { cle_id: item.cle_id, signature: item.signature },
+      secret_key: multiencoding.decodeBase64Nopad(item.secret_base64),
+      conversationKey: { cle_id: item.keyId },
     };
   });
 

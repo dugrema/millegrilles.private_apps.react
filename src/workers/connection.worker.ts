@@ -88,7 +88,10 @@ export class AppsConnectionWorker extends ConnectionWorker {
   async sendChatMessage(
     command: SendChatMessageCommand,
     history: EncryptionBase64Result | null,
-    signature: keymaster.DomainSignature,
+    // D-036: ai chat obsolete (remplace par Matrix) — `signature` accepte
+    // `undefined` (correctif de compilation): les reponses dechiffrage V2 ne
+    // portent plus de signature.
+    signature: keymaster.DomainSignature | undefined,
     keys: { [key: string]: string },
     streamCallback: (e: MessageResponse) => Promise<void>,
     messageCallback: (e: messageStruct.MilleGrillesMessage) => Promise<void>,

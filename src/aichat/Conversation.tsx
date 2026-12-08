@@ -160,14 +160,14 @@ export default function Chat() {
               );
             }
             let keyInfo = keyResponse.cles.pop();
-            if (!keyInfo || keyInfo.cle_id !== conversationKey.cle_id)
+            if (!keyInfo || keyInfo.keyId !== conversationKey.cle_id)
               throw new Error("No key received");
             let keyBytes = multiencoding.decodeBase64Nopad(
-              keyInfo.cle_secrete_base64,
+              keyInfo.secret_base64,
             );
-            await saveDecryptedKey(keyInfo.cle_id, keyBytes);
+            await saveDecryptedKey(keyInfo.keyId, keyBytes);
             decryptedKey = {
-              hachage_bytes: keyInfo.cle_id,
+              hachage_bytes: keyInfo.keyId,
               cleSecrete: keyBytes,
             };
           }

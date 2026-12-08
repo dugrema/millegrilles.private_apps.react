@@ -183,12 +183,15 @@ export type GetAiConfigurationResponse = MessageResponse & {
   urls?: { urls: { [key: string]: string } };
 };
 
-/** Decrypted secret key */
+/** Decrypted secret key — structfix D-033 (§2.1): forme V2 du fil
+ *  (Rust `CleSecreteSerialisee`), reponse filemanager/KeyMaster:
+ *  `cle_id` → `keyId`, `cle_secrete_base64` → `secret_base64`. */
 export type DecryptedSecretKey = {
-  cle_id: string;
-  cle_secrete_base64: string;
+  keyId: string;
+  secret_base64: string;
   format?: string;
   nonce?: string;
+  verification?: string;
 };
 
 /** Collection2 directory statistics */

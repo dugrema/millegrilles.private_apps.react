@@ -82,7 +82,7 @@ async function syncCategoriesGroups(workers: AppWorkers, setCategories: (categor
             const keyResponse = await workers.connection.getGroupKeys(requiredKeyIds);
             if(keyResponse.ok !== false) {
                 for await (const key of keyResponse.cles) {
-                    await saveDecryptedKey(key.cle_id, key.cle_secrete_base64);
+                    await saveDecryptedKey(key.keyId, key.secret_base64);
                 }
             } else {
                 throw new Error('Error recovering group decryption keys: ' + keyResponse.err);
@@ -152,7 +152,7 @@ function ListenCategoryGroupChanges() {
                                 const keyResponse = await workers.connection.getGroupKeys([keyId]);
                                 if(keyResponse.ok !== false) {
                                     for await (const key of keyResponse.cles) {
-                                        await saveDecryptedKey(key.cle_id, key.cle_secrete_base64);
+                                        await saveDecryptedKey(key.keyId, key.secret_base64);
                                     }
                                 } else {
                                     throw new Error('Error recovering group decryption keys: ' + keyResponse.err);

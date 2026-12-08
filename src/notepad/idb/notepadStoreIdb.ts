@@ -441,7 +441,7 @@ export async function decryptGroupDocuments(workers: AppWorkers, userId: string,
         let keyResponse = await workers.connection.getGroupKeys([keyId]);
         if(keyResponse.ok !== false) {
             for await (let key of keyResponse.cles) {
-                await saveDecryptedKey(key.cle_id, key.cle_secrete_base64);
+                await saveDecryptedKey(key.keyId, key.secret_base64);
             }
         } else {
             throw new Error('Error recovering group decryption keys: ' + keyResponse.err);

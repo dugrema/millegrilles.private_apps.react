@@ -1,10 +1,20 @@
 import { openDB } from 'idb';
-import { keymaster, multiencoding } from 'millegrilles.cryptography';
+import { multiencoding } from 'millegrilles.cryptography';
 
 const CONST_DB_NAME = 'millegrilles';
 const CONST_STORE_KEY = 'clesDechiffrees';
 
-export type DecryptionKey = { cle_id: string, cle_secrete_base64: string, signature?: keymaster.DomainSignature | null };
+// structfix D-033 (§2.1): entree de reponse dechiffrage V2 (Rust
+// `CleSecreteSerialisee`) — `cle_id` → `keyId`, `cle_secrete_base64` →
+// `secret_base64`, champ `signature` supprime. Les valeurs legacy V1 sont
+// conservees dans `keyId` (DB doc §8/A1).
+export type DecryptionKey = {
+  keyId: string;
+  secret_base64: string;
+  format?: string;
+  nonce?: string;
+  verification?: string;
+};
 
 export type DecryptionKeyIdb = { hachage_bytes: string, cleSecrete: Uint8Array };
 

@@ -10,7 +10,9 @@ const STORE_CONVERSATION_MESSAGES = 'conversationMessages';
 const DB_VERSION_CURRENT = 2;
 
 export type ConversationKey = {
-    signature: keymaster.DomainSignature, 
+    // D-036: ai chat obsolete (remplace par Matrix) — correctif de compilation
+    // uniquement: les reponses dechiffrage V2 ne portent plus de `signature`.
+    signature?: keymaster.DomainSignature, 
     cle_id: string,
 };
 
