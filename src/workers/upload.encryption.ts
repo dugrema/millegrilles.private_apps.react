@@ -204,7 +204,9 @@ export class UploadEncryptionWorker {
       let key = uploadJob.secret?.secret;
       if (!key) throw new Error("Secret key not generated");
 
-      let hasher = new digest.WrappedHasher("base64", "blake2s-256");
+      // Le refactoring multiformats de la lib exige un objet HashMeta (et non
+      // plus un nom) pour WrappedHasher — convertir explicitement.
+      let hasher = new digest.WrappedHasher("base64", multiencoding.nameToHashMeta("blake2s-256"));
       await hasher.init();
 
       let cipher = await encryptionMgs4.getMgs4CipherWithSecret(key);
