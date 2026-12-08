@@ -30,7 +30,7 @@ export async function createDirectory(
     verification: directoryMetadata.digest
       ? multiencoding.hashEncode(
           "base58btc",
-          "blake2b-512",
+          multiencoding.nameToHashMeta("blake2b-512"),
           directoryMetadata.digest,
         )
       : undefined,
@@ -72,7 +72,7 @@ export async function updateEncryptedContent(
     verification: encryptedValues.digest
       ? multiencoding.hashEncode(
           "base58btc",
-          "blake2b-512",
+          multiencoding.nameToHashMeta("blake2b-512"),
           encryptedValues.digest,
         )
       : undefined,

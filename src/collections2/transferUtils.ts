@@ -275,7 +275,13 @@ export async function encryptUploadDirect(
   if (!digest) throw new Error("File digest not provided");
 
   // Upload the file pre-emptively to a filehost. If the process is cancelled, the filehost will purge the file after a while.
-  const fuuid = multiencoding.hashEncode("base58btc", "blake2b-512", digest);
+  // Le refactoring multiformats exige un objet HashMeta (et non un nom d'algo).
+  // Mode 'legacy' (defaut): blake2b-512 = 0xb240 — aligne sur py-multihash et le backend Rust.
+  const fuuid = multiencoding.hashEncode(
+    "base58btc",
+    multiencoding.nameToHashMeta("blake2b-512"),
+    digest,
+  );
   await workers.upload.uploadEncryptedFile(fuuid, encryptedFile.ciphertext);
 
   // Return information to allow the calling process to finish the transaction using this new file.

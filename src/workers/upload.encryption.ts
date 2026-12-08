@@ -289,7 +289,7 @@ export class UploadEncryptionWorker {
       if (cipher.digest) {
         encryptionInfo.verification = multiencoding.hashEncode(
           "base58btc",
-          "blake2b-512",
+          multiencoding.nameToHashMeta("blake2b-512"),
           cipher.digest,
         );
       }
