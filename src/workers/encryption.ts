@@ -43,6 +43,14 @@ export class AppsEncryptionWorker {
         return this.millegrillePublicKey;
     }
 
+    /**
+     * @deprecated V1 (legacy) — clé de contenu dérivée de la clé Ed25519 de la
+     * CA (`secretFromEd25519`) + `DomainSignature`. Émission V1 désactivée
+     * dans la lib (task.md §6 Q4); conservée pour le composant AI Chat
+     * (remplacé, hors maintenance — AGENTS.md). Utiliser
+     * {@link generateSecretKeyV2} (clé aléatoire + inscription
+     * `ajouterCleDomainesV2`).
+     */
     async generateSecretKey(domains: string[]): Promise<GeneratedSecretKeyResult> {
         if(!this.millegrillePublicKey) throw new Error('Key not initialized');
         let keyInfo = await x25519.secretFromEd25519(this.millegrillePublicKey);
@@ -69,14 +77,23 @@ export class AppsEncryptionWorker {
     }
 
     /**
-     * X-Key public key (OID 1.2.3.4.7) of a MaitreDesCles certificate.
+     * X-Key (OID 1.2.3.4.7) publique d'un certificat MaitreDesCles.
      * V2 registration wraps the symmetric key to this key; the KeyMaster CA
      * decrypts it with the matching private encryption key.
+     *
+     * Retourne un `XKeyInput` (clé brute ou `{algo, publicKey}`) accepté par
+     * `keymaster.construireCommandeAjouterCleDomainesV2`. L'accesseur générique
+     * `getXKey()` (lib >= Phase 1) supporte tous les algorithmes
+     * (x25519/x448/secp384r1/secp521r1); repli sur l'alias déprécié
+     * `getX25519EncryptionKey()` (x25519 seulement) avec les libs antérieures —
+     * à nettoyer en Phase 4 (mise à jour des pins/lockfile).
      */
-    getMaitreDesClesXKey(): Uint8Array {
+    getMaitreDesClesXKey(): Uint8Array | { algo: string; publicKey: Uint8Array } {
         if(this.encryptionKeys.length === 0) throw new Error("No MaitreDesCles encryption keys are available");
         for(let encryptionKey of this.encryptionKeys) {
             if(!encryptionKey.extensions) encryptionKey.populateExtensions();
+            let genericXKey = (encryptionKey as { getXKey?: () => { algo: string; publicKey: Uint8Array } | undefined }).getXKey?.();
+            if(genericXKey) return { algo: genericXKey.algo, publicKey: genericXKey.publicKey };
             let xKey = encryptionKey.getX25519EncryptionKey();
             if(xKey) return xKey;
         }
@@ -86,11 +103,16 @@ export class AppsEncryptionWorker {
     /**
      * Build the V2 registration command wrapping `secret` to the MaitreDesCles
      * X-Key. Requires the user signing seed (setUserSigningSeed).
+     *
+     * Le cast `as any` sur le X-Key couvre les deux signatures de la lib:
+     * `Uint8Array` (lib installée, pré-Phase 1) et `XKeyInput`
+     * (`{algo, publicKey}`, lib >= Phase 1 — tous algorithmes). Retirer le
+     * cast en Phase 4 (refresh lockfile vers `x25519_refact2026`).
      */
     async buildKeyCommandV2(secret: Uint8Array, domains: string[]): Promise<keymaster.CommandeAjouterCleDomainesV2> {
         if(!this.userSigningSeed) throw new Error("User signing seed not set — V2 key registration unavailable");
         let xKey = this.getMaitreDesClesXKey();
-        return await keymaster.construireCommandeAjouterCleDomainesV2(secret, domains, xKey, this.userSigningSeed);
+        return await keymaster.construireCommandeAjouterCleDomainesV2(secret, domains, xKey as any, this.userSigningSeed);
     }
 
     /**
@@ -169,6 +191,10 @@ export class AppsEncryptionWorker {
                 key = generated.secret;
                 newKey = generated.command;
             } else {
+                // @deprecated V1 (legacy) — clé dérivée de la CA + blobs
+                // `encryptEd25519` par certificat (compat lecture récepteur).
+                // Aucun appelant actif: les inscriptions de clés utilisent
+                // `keyVersion: 2` ci-dessus (D-028). Conservé pour référence.
                 // Ensure we have the information to generate a new encryption key.
                 if(!this.millegrillePublicKey) throw new Error("MilleGrille CA key not initialized");
                 if(this.encryptionKeys.length === 0) throw new Error("No system encryption keys are available");
@@ -229,6 +255,13 @@ export class AppsEncryptionWorker {
         return infoBase64;
     }
 
+    /**
+     * @deprecated V1 (legacy) — chiffure avec une clé de domaine V1 (signature
+     * `DomainSignature` + blobs `encryptEd25519` par certificat). Le seul
+     * appelant (requête RAG `ollama_relai`) est désactivé (D-032, plus de
+     * backend). Les inscriptions de clés passent par `keyVersion: 2`
+     * (`CommandeAjouterCleDomainesV2`). Conservé pour référence.
+     */
     async encryptMessageMgs4ForDomain(cleartext: Object | string | Uint8Array, domain: string): Promise<EncryptionBase64WithEncryptedKeysResult>  {
         const info = await this.encryptMessageMgs4(cleartext, {domain});
         if(!info.cleSecrete || !info.cle) throw new Error("Secret key not provided");
@@ -248,9 +281,11 @@ export class AppsEncryptionWorker {
     }
 
     /**
-     * Encrytps a secret key for all currently loaded KeyMaster public keys.
-     * @param secretKey Secret key to encrypt.
-     * @returns Dict of encrypted keys.
+     * @deprecated V1 (legacy) — wrap `encryptEd25519` par certificat
+     * MaitreDesCles (compatibilité de lecture côté récepteur uniquement).
+     * L'inscription V2 utilise {@link buildKeyCommandV2} (entrée
+     * `CommandeAjouterCleDomainesV2`). Conservé pour AI Chat (hors
+     * maintenance).
      */
     async encryptSecretKey(secretKey: Uint8Array): Promise<{[key: string]: string}> {
         let cles = {} as {[key: string]: string};
