@@ -1,6 +1,6 @@
 import '@solana/webcrypto-ed25519-polyfill';
 
-import { cleEntree, encryption, encryptionMgs4, keymaster, multiencoding, random, x25519, certificates } from 'millegrilles.cryptography';
+import { cleEntree, cryptoAlgos, encryption, encryptionMgs4, keymaster, multiencoding, random, x25519, certificates } from 'millegrilles.cryptography';
 import { gzip, inflate } from 'pako';
 import { EncryptionBase64Result, EncryptionBase64WithEncryptedKeysResult, EncryptionResult } from './encryptionUtils';
 
@@ -77,24 +77,19 @@ export class AppsEncryptionWorker {
     }
 
     /**
-     * X-Key (OID 1.2.3.4.7) publique d'un certificat MaitreDesCles.
-     * V2 registration wraps the symmetric key to this key; the KeyMaster CA
-     * decrypts it with the matching private encryption key.
+     * X-Key (OID 1.2.3.4.7) publique d'un certificat MilleGrilles/MaitreDesCles.
+     * L'enregistrement V2 enveloppe la clé symétrique vers cette clé; le
+     * KeyMaster CA la déchiffre avec la clé privée de chiffrement associée.
      *
-     * Retourne un `XKeyInput` (clé brute ou `{algo, publicKey}`) accepté par
-     * `keymaster.construireCommandeAjouterCleDomainesV2`. L'accesseur générique
-     * `getXKey()` (lib >= Phase 1) supporte tous les algorithmes
-     * (x25519/x448/secp384r1/secp521r1); repli sur l'alias déprécié
-     * `getX25519EncryptionKey()` (x25519 seulement) avec les libs antérieures —
-     * à nettoyer en Phase 4 (mise à jour des pins/lockfile).
+     * Retourne un `XKeyInfo` ({algo, publicKey}) accepté par
+     * `keymaster.construireCommandeAjouterCleDomainesV2`. `getXKey()`
+     * supporte tous les algorithmes (x25519/x448/secp384r1/secp521r1).
      */
-    getMaitreDesClesXKey(): Uint8Array | { algo: string; publicKey: Uint8Array } {
+    getMaitreDesClesXKey(): cryptoAlgos.XKeyInfo {
         if(this.encryptionKeys.length === 0) throw new Error("No MaitreDesCles encryption keys are available");
         for(let encryptionKey of this.encryptionKeys) {
             if(!encryptionKey.extensions) encryptionKey.populateExtensions();
-            let genericXKey = (encryptionKey as { getXKey?: () => { algo: string; publicKey: Uint8Array } | undefined }).getXKey?.();
-            if(genericXKey) return { algo: genericXKey.algo, publicKey: genericXKey.publicKey };
-            let xKey = encryptionKey.getX25519EncryptionKey();
+            let xKey = encryptionKey.getXKey();
             if(xKey) return xKey;
         }
         throw new Error("No MaitreDesCles certificate with an X-Key extension (OID 1.2.3.4.7) — V2 key registration unavailable");
@@ -103,16 +98,11 @@ export class AppsEncryptionWorker {
     /**
      * Build the V2 registration command wrapping `secret` to the MaitreDesCles
      * X-Key. Requires the user signing seed (setUserSigningSeed).
-     *
-     * Le cast `as any` sur le X-Key couvre les deux signatures de la lib:
-     * `Uint8Array` (lib installée, pré-Phase 1) et `XKeyInput`
-     * (`{algo, publicKey}`, lib >= Phase 1 — tous algorithmes). Retirer le
-     * cast en Phase 4 (refresh lockfile vers `x25519_refact2026`).
      */
     async buildKeyCommandV2(secret: Uint8Array, domains: string[]): Promise<keymaster.CommandeAjouterCleDomainesV2> {
         if(!this.userSigningSeed) throw new Error("User signing seed not set — V2 key registration unavailable");
         let xKey = this.getMaitreDesClesXKey();
-        return await keymaster.construireCommandeAjouterCleDomainesV2(secret, domains, xKey as any, this.userSigningSeed);
+        return await keymaster.construireCommandeAjouterCleDomainesV2(secret, domains, xKey, this.userSigningSeed);
     }
 
     /**
