@@ -257,11 +257,12 @@ async function authenticateConnectionWorker(workers: AppWorkers, username: strin
     }
 
     // Initialize the message factory with the user's information.
-    // v2: the certificate's independent X25519 private key (if present — absent on
-    // legacy certificates) enables decryption of V2 key entries in encrypted
-    // replies (D-027).
-    let { privateKey, certificate, x25519PrivateKey } = certificateInfo;
-    await workers.connection.prepareMessageFactory(privateKey, certificate, x25519PrivateKey ?? undefined);
+    // v2: the certificate's independent encryption key (extension X-Key —
+    // CryptoKey non-extractable Subtle ou octets bruts noble) enables
+    // decryption of V2 key entries in encrypted replies (dispatch sur
+    // entry.encAlgo; clean break D-Q2/Q7: plus de champ x25519*).
+    let { privateKey, certificate, cleChiffrement } = certificateInfo;
+    await workers.connection.prepareMessageFactory(privateKey, certificate, cleChiffrement ?? undefined);
 
     // v2 key registration (D-028): the user's Ed25519 signing seed is used to
     // sign the keyId of CommandeAjouterCleDomainesV2 commands. Must match the
